@@ -313,20 +313,20 @@ video{
    // Chừa phần dưới vì đây thường là khu vực thanh tua.
    const safeTop =
      y >= 0 &&
-     y <= height * 0.08 &&
-     x >= width * 0.15 &&
-     x <= width * 0.85;
+     y <= height * 0.25 &&
+     x >= width * 0.18 &&
+     x <= width * 0.82;
 
-   const safeLeft =
+const safeLeft =
      x >= 0 &&
-     x <= width * 0.06 &&
-     y >= height * 0.12 &&
+     x <= width * 0.18 &&
+     y >= height * 0.25 &&
      y <= height - 110;
 
-   const safeRight =
-     x >= width * 0.94 &&
+const safeRight =
+     x >= width * 0.82 &&
      x <= width &&
-     y >= height * 0.12 &&
+     y >= height * 0.25 &&
      y <= height - 110;
 
    if(safeTop || safeLeft || safeRight){
