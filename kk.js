@@ -1,0 +1,422 @@
+const DEFAULT_VIDEO = "https://to.avboy.top/Mjq81yp4LH5ZW-UT.mp4";
+const DEFAULT_AFFILIATE = "https://s.shopee.vn/6fjnddy72p";
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+}
+
+function safeUrl(s) {
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function getData(url) {
+  const video = url.searchParams.get("video") || DEFAULT_VIDEO;
+  const image = url.searchParams.get("image") || "";
+  const title = url.searchParams.get("title") || "AVBOY Video";
+  const affiliate = url.searchParams.get("affiliate") || DEFAULT_AFFILIATE;
+
+  if (!safeUrl(video) || !safeUrl(image) || !safeUrl(affiliate)) {
+    throw new Error("Invalid URL");
+  }
+
+  return { video, image, title, affiliate };
+}
+
+function generator() {
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVBOY Video Card Generator</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0b0b14;color:white;
+ font-family:Arial;padding:24px 16px
+}
+main{max-width:520px;margin:30px auto}
+h1{color:#b99aff}
+p{color:#aaa;line-height:1.5}
+label{display:block;margin:20px 0 8px;font-weight:bold}
+input{
+ width:100%;padding:14px;
+ border:1px solid #39314e;border-radius:9px;
+ background:#171322;color:white;font-size:14px
+}
+button{
+ width:100%;padding:15px;margin-top:22px;
+ border:0;border-radius:9px;
+ background:#8055dc;color:white;
+ font-weight:bold;font-size:16px
+}
+.result{
+ display:none;margin-top:24px;padding:16px;
+ border:1px solid #49366d;border-radius:10px;
+ overflow-wrap:anywhere
+}
+.small{font-size:12px;color:#999}
+</style>
+</head>
+<body>
+<main>
+<h1>AVBOY Video Card</h1>
+<p>Create an X Player Card with affiliate click-through.</p>
+
+<label>Video MP4 URL</label>
+<input id="video" value="${DEFAULT_VIDEO}">
+
+<label>Poster / Thumbnail URL</label>
+<input id="image" placeholder="https://example.com/poster.jpg">
+
+<label>Video title</label>
+<input id="title" value="AVBOY Video">
+
+<label>Affiliate URL</label>
+<input id="affiliate" value="${DEFAULT_AFFILIATE}">
+
+<button onclick="makeLink()">CREATE VIDEO LINK</button>
+
+<div class="result" id="result">
+<strong>Link đăng lên X:</strong>
+<p id="output"></p>
+<button onclick="copyLink()">COPY LINK</button>
+<p class="small">Dán link này vào bài đăng X.</p>
+</div>
+</main>
+
+<script>
+function makeLink(){
+ const video=document.getElementById("video").value.trim();
+ const image=document.getElementById("image").value.trim();
+ const title=document.getElementById("title").value.trim();
+ const affiliate=document.getElementById("affiliate").value.trim();
+
+ try{
+  if(
+   new URL(video).protocol!=="https:" ||
+   !image ||
+   new URL(image).protocol!=="https:" ||
+   new URL(affiliate).protocol!=="https:"
+  ){
+   alert("Video, thumbnail và affiliate phải là URL HTTPS hợp lệ.");
+   return;
+  }
+ }catch(e){
+  alert("Vui lòng kiểm tra lại URL.");
+  return;
+ }
+
+ const q=new URLSearchParams({
+  video,image,title,affiliate
+ });
+
+ const link=location.origin+"/card?"+q.toString();
+
+ document.getElementById("output").textContent=link;
+ document.getElementById("result").style.display="block";
+}
+
+function copyLink(){
+ const text=document.getElementById("output").textContent;
+ navigator.clipboard.writeText(text)
+ .then(()=>alert("Đã copy link!"))
+ .catch(()=>alert("Hãy nhấn giữ link để copy."));
+}
+</script>
+</body>
+</html>`;
+}
+
+function cardPage(request, data) {
+  const url = new URL(request.url);
+  const player = new URL("/player" + url.search, url.origin).href;
+
+  const title = esc(data.title);
+  const image = esc(data.image);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>${title}</title>
+
+<meta name="twitter:card" content="player">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="Watch video">
+<meta name="twitter:image" content="${image}">
+
+<meta name="twitter:player" content="${esc(player)}">
+<meta name="twitter:player:width" content="640">
+<meta name="twitter:player:height" content="360">
+
+<meta property="og:type" content="video.other">
+<meta property="og:title" content="${title}">
+<meta property="og:image" content="${image}">
+
+</head>
+<body>
+<img src="${image}" alt="${title}">
+</body>
+</html>`;
+}
+
+function playerPage(data) {
+  const video = esc(data.video);
+  const affiliate = esc(data.affiliate);
+  const title = esc(data.title);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title>
+
+<style>
+*{box-sizing:border-box}
+
+html,body{
+ margin:0;
+ width:100%;
+ height:100%;
+ background:#000;
+ overflow:hidden;
+}
+
+main{
+ width:100%;
+ height:100%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+}
+
+.player{
+ position:relative;
+ width:100%;
+ height:100%;
+ background:#000;
+}
+
+video{
+ display:block;
+ width:100%;
+ height:100%;
+ object-fit:contain;
+ background:#000;
+}
+</style>
+</head>
+
+<body>
+<main>
+<div class="player">
+
+<video id="video"
+ autoplay
+ muted
+ loop
+ playsinline
+ webkit-playsinline
+ preload="auto">
+ <source src="${video}" type="video/mp4">
+</video>
+
+</div>
+</main>
+
+<script>
+(function(){
+
+ const video = document.getElementById("video");
+
+ const affiliateUrl = ${JSON.stringify(data.affiliate)};
+
+ const storageKey = "avboy_aff_clicked_" +
+   encodeURIComponent(${JSON.stringify(data.video)});
+
+ let affiliateClicked = false;
+
+ function readState(){
+   try {
+     return sessionStorage.getItem(storageKey) === "1";
+   } catch(e) {
+     return false;
+   }
+ }
+
+ function saveState(){
+   try {
+     sessionStorage.setItem(storageKey, "1");
+   } catch(e) {}
+ }
+
+ // Mở affiliate trong khung trên cùng để hỗ trợ Universal Link.
+ function openAffiliate(){
+   saveState();
+
+   const link = document.createElement("a");
+   link.href = affiliateUrl;
+   link.target = "_top";
+   link.rel = "noopener noreferrer";
+
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+ }
+
+ // Bật controls sau khi người dùng quay lại từ affiliate.
+ function unlockControls(){
+
+   if(affiliateClicked) return;
+
+   affiliateClicked = true;
+
+   video.setAttribute("controls", "");
+
+   // Không còn lớp overlay phủ lên video.
+   // Các nút điều khiển native không bị một thẻ link che mất.
+ }
+
+ // Lần đầu: toàn bộ vùng video mở affiliate.
+ // Sau lần đầu: chỉ các vùng an toàn mới mở affiliate.
+ video.addEventListener("click", function(event){
+
+   if(!affiliateClicked){
+     openAffiliate();
+     return;
+   }
+
+   const rect = video.getBoundingClientRect();
+
+   const x = event.clientX - rect.left;
+   const y = event.clientY - rect.top;
+
+   const width = rect.width;
+   const height = rect.height;
+
+   // Chừa khu vực giữa video để tránh các nút điều khiển.
+   // Chừa phần dưới vì đây thường là khu vực thanh tua.
+   const safeTop =
+     y >= 0 &&
+     y <= height * 0.08 &&
+     x >= width * 0.15 &&
+     x <= width * 0.85;
+
+   const safeLeft =
+     x >= 0 &&
+     x <= width * 0.06 &&
+     y >= height * 0.12 &&
+     y <= height - 110;
+
+   const safeRight =
+     x >= width * 0.94 &&
+     x <= width &&
+     y >= height * 0.12 &&
+     y <= height - 110;
+
+   if(safeTop || safeLeft || safeRight){
+     openAffiliate();
+   }
+
+ }, true);
+
+ // Khôi phục trạng thái khi quay lại từ Shopee.
+ function restoreState(){
+   if(readState()){
+     unlockControls();
+   }
+ }
+
+ restoreState();
+
+ window.addEventListener("pageshow", function(){
+
+   restoreState();
+
+   if(affiliateClicked && document.visibilityState === "visible"){
+     video.play().catch(function(){});
+   }
+
+ });
+
+ document.addEventListener("visibilitychange", function(){
+
+   if(document.visibilityState === "visible"){
+
+     restoreState();
+
+     if(affiliateClicked){
+       video.play().catch(function(){});
+     }
+
+   }
+
+ });
+
+})();
+</script>
+
+</body>
+</html>`;
+}
+
+export default {
+ async fetch(request) {
+  const url = new URL(request.url);
+
+  if (request.method !== "GET") {
+   return new Response("Method not allowed",{status:405});
+  }
+
+  if (url.pathname === "/") {
+   return new Response(generator(),{
+    headers:{
+     "Content-Type":"text/html;charset=UTF-8",
+     "Cache-Control":"no-store"
+    }
+   });
+  }
+
+  if (
+   url.pathname === "/card" ||
+   url.pathname === "/player"
+  ) {
+   try {
+    const data = getData(url);
+
+    const html = url.pathname === "/card"
+     ? cardPage(request,data)
+     : playerPage(data);
+
+    return new Response(html,{
+     headers:{
+      "Content-Type":"text/html;charset=UTF-8",
+      "Cache-Control":"public,max-age=300",
+      "X-Content-Type-Options":"nosniff"
+     }
+    });
+   } catch {
+    return new Response("Invalid video, thumbnail or affiliate URL.",{
+     status:400
+    });
+   }
+  }
+
+  return new Response("Not found",{status:404});
+ }
+};
