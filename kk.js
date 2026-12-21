@@ -243,13 +243,20 @@ video{
 (function(){
 
  const video = document.getElementById("video");
+ const player = document.querySelector(".player");
 
  const affiliateUrl = ${JSON.stringify(data.affiliate)};
 
  const storageKey = "avboy_aff_clicked_" +
    encodeURIComponent(${JSON.stringify(data.video)});
 
+ const INTERVAL = 8000;
+
  let affiliateClicked = false;
+ let elapsed = 0;
+ let lastTime = null;
+ let readyForAnyClick = false;
+ let openingAffiliate = false;
 
  function readState(){
    try {
@@ -265,8 +272,11 @@ video{
    } catch(e) {}
  }
 
- // Mở affiliate trong khung trên cùng để hỗ trợ Universal Link.
  function openAffiliate(){
+
+   if(openingAffiliate) return;
+
+   openingAffiliate = true;
    saveState();
 
    const link = document.createElement("a");
@@ -279,24 +289,66 @@ video{
    link.remove();
  }
 
- // Bật controls sau khi người dùng quay lại từ affiliate.
  function unlockControls(){
 
    if(affiliateClicked) return;
 
    affiliateClicked = true;
-
    video.setAttribute("controls", "");
-
-   // Không còn lớp overlay phủ lên video.
-   // Các nút điều khiển native không bị một thẻ link che mất.
  }
 
- // Lần đầu: toàn bộ vùng video mở affiliate.
- // Sau lần đầu: chỉ các vùng an toàn mới mở affiliate.
- video.addEventListener("click", function(event){
+ // Chỉ tích lũy thời gian khi video thực sự phát.
+ function updateTimer(){
+
+   const now = Date.now();
+
+   if(lastTime !== null && !video.paused &&
+      !video.ended && document.visibilityState === "visible"){
+
+     elapsed += now - lastTime;
+
+   }
+
+   lastTime = now;
+
+   if(elapsed >= INTERVAL){
+     readyForAnyClick = true;
+   }
+ }
+
+ function resetTimer(){
+
+   elapsed = 0;
+   lastTime = Date.now();
+   readyForAnyClick = false;
+ }
+
+ // Kiểm tra thời gian liên tục.
+ setInterval(updateTimer, 200);
+
+ video.addEventListener("play", function(){
+   lastTime = Date.now();
+ });
+
+ video.addEventListener("pause", function(){
+   updateTimer();
+   lastTime = null;
+ });
+
+ // Lần đầu chạm: mở affiliate.
+ // Sau đó:
+ // - Chưa đủ 8 giây: chỉ vùng affiliate cũ hoạt động.
+ // - Đủ 8 giây: bất kỳ vị trí nào trên video cũng mở affiliate.
+ player.addEventListener("click", function(event){
 
    if(!affiliateClicked){
+     openAffiliate();
+     return;
+   }
+
+   updateTimer();
+
+   if(readyForAnyClick){
      openAffiliate();
      return;
    }
@@ -309,21 +361,19 @@ video{
    const width = rect.width;
    const height = rect.height;
 
-   // Chừa khu vực giữa video để tránh các nút điều khiển.
-   // Chừa phần dưới vì đây thường là khu vực thanh tua.
    const safeTop =
      y >= 0 &&
      y <= height * 0.25 &&
      x >= width * 0.18 &&
      x <= width * 0.82;
 
-const safeLeft =
+   const safeLeft =
      x >= 0 &&
      x <= width * 0.18 &&
      y >= height * 0.25 &&
      y <= height - 110;
 
-const safeRight =
+   const safeRight =
      x >= width * 0.82 &&
      x <= width &&
      y >= height * 0.25 &&
@@ -335,8 +385,8 @@ const safeRight =
 
  }, true);
 
- // Khôi phục trạng thái khi quay lại từ Shopee.
  function restoreState(){
+
    if(readState()){
      unlockControls();
    }
@@ -347,6 +397,9 @@ const safeRight =
  window.addEventListener("pageshow", function(){
 
    restoreState();
+
+   openingAffiliate = false;
+   resetTimer();
 
    if(affiliateClicked && document.visibilityState === "visible"){
      video.play().catch(function(){});
@@ -360,10 +413,16 @@ const safeRight =
 
      restoreState();
 
+     openingAffiliate = false;
+     resetTimer();
+
      if(affiliateClicked){
        video.play().catch(function(){});
      }
 
+   } else {
+     updateTimer();
+     lastTime = null;
    }
 
  });
@@ -374,7 +433,6 @@ const safeRight =
 </body>
 </html>`;
 }
-
 export default {
  async fetch(request) {
   const url = new URL(request.url);
