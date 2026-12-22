@@ -498,21 +498,17 @@ export default {
    return new Response("Method not allowed",{status:405});
   }
 
+  // Trang tạo link chuyển sang /mni
   if (url.pathname === "/mni") {
-  return new Response(generatorPage(url.origin), {
-    headers: {
-      "Content-Type":"text/html;charset=UTF-8",
-      "Cache-Control":"no-store"
+   return new Response(generator(),{
+    headers:{
+     "Content-Type":"text/html;charset=UTF-8",
+     "Cache-Control":"no-store"
     }
-  });
-}
+   });
+  }
 
-if (url.pathname === "/") {
-  return new Response("", {
-    status: 404
-  });
-}
-
+  // Giữ nguyên các route hoạt động của Player Card
   if (
    url.pathname === "/card" ||
    url.pathname === "/player"
