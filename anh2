@@ -154,8 +154,8 @@ async function thumbnailImage(data) {
           },
           {
             url: PLAY_BUTTON_URL,
-            width: "18p",
-            height: "32p",
+            width: "24p",
+            height: "42p",
             fit: "contain"
           }
         ]
