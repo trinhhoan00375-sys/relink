@@ -233,6 +233,7 @@ function cardPage(request, data) {
 </html>`;
 }
 
+
 function playerPage(data) {
   const video = esc(data.video);
   const title = esc(data.title);
@@ -246,36 +247,21 @@ function playerPage(data) {
 
 <style>
 *{box-sizing:border-box}
-
 html,body{
- margin:0;
- width:100%;
- height:100%;
- background:#000;
- overflow:hidden;
+ margin:0;width:100%;height:100%;
+ background:#000;overflow:hidden;
 }
-
 main{
- width:100%;
- height:100%;
- display:flex;
- align-items:center;
- justify-content:center;
+ width:100%;height:100%;
+ display:flex;align-items:center;justify-content:center;
 }
-
 .player{
- position:relative;
- width:100%;
- height:100%;
+ position:relative;width:100%;height:100%;
  background:#000;
 }
-
 video{
- display:block;
- width:100%;
- height:100%;
- object-fit:contain;
- background:#000;
+ display:block;width:100%;height:100%;
+ object-fit:contain;background:#000;
 }
 </style>
 </head>
@@ -283,17 +269,10 @@ video{
 <body>
 <main>
 <div class="player">
-
 <video id="video"
- autoplay
- muted
- loop
- playsinline
- webkit-playsinline
- preload="auto">
+ autoplay muted loop playsinline webkit-playsinline preload="auto">
  <source src="${video}" type="video/mp4">
 </video>
-
 </div>
 </main>
 
@@ -302,7 +281,6 @@ video{
 
  const video = document.getElementById("video");
  const player = document.querySelector(".player");
-
  const affiliateUrl = ${JSON.stringify(data.affiliate)};
 
  const storageKey = "avboy_aff_clicked_" +
@@ -330,41 +308,23 @@ video{
    } catch(e) {}
  }
 
- function openAffiliate(){
-
-   if(openingAffiliate) return;
-
-   openingAffiliate = true;
-   saveState();
-
-   const link = document.createElement("a");
-   link.href = affiliateUrl;
-   link.target = "_top";
-   link.rel = "noopener noreferrer";
-
-   document.body.appendChild(link);
-   link.click();
-   link.remove();
- }
-
  function unlockControls(){
-
-   if(affiliateClicked) return;
-
    affiliateClicked = true;
    video.setAttribute("controls", "");
  }
 
- // Chỉ tích lũy thời gian khi video thực sự phát.
- function updateTimer(){
+ function resetTimer(){
+   elapsed = 0;
+   lastTime = Date.now();
+   readyForAnyClick = false;
+ }
 
+ function updateTimer(){
    const now = Date.now();
 
    if(lastTime !== null && !video.paused &&
       !video.ended && document.visibilityState === "visible"){
-
      elapsed += now - lastTime;
-
    }
 
    lastTime = now;
@@ -374,11 +334,47 @@ video{
    }
  }
 
- function resetTimer(){
+ function openAffiliateFromClick(){
+   if(openingAffiliate) return;
 
-   elapsed = 0;
-   lastTime = Date.now();
-   readyForAnyClick = false;
+   openingAffiliate = true;
+   saveState();
+
+   const link = document.createElement("a");
+   link.href = affiliateUrl;
+   link.target = "_blank";
+   link.rel = "noopener noreferrer";
+
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+
+   unlockControls();
+   resetTimer();
+
+   openingAffiliate = false;
+ }
+
+ // Thử mở AFF tự động khi Player vừa tải.
+ // Nếu trình duyệt chặn popup, lần chạm đầu vẫn mở AFF như cơ chế cũ.
+ function autoOpenAffiliate(){
+   if(readState()){
+     unlockControls();
+     resetTimer();
+     return;
+   }
+
+   let popup = null;
+
+   try {
+     popup = window.open(affiliateUrl, "_blank");
+   } catch(e) {}
+
+   if(popup){
+     saveState();
+     unlockControls();
+     resetTimer();
+   }
  }
 
  setInterval(updateTimer, 200);
@@ -392,28 +388,23 @@ video{
    lastTime = null;
  });
 
- // Lần đầu chạm: mở affiliate.
- // Chưa đủ 8 giây: giữ vùng affiliate cũ.
- // Đủ 8 giây: bất kỳ vị trí nào trên video cũng mở affiliate.
  player.addEventListener("click", function(event){
 
    if(!affiliateClicked){
-     openAffiliate();
+     openAffiliateFromClick();
      return;
    }
 
    updateTimer();
 
    if(readyForAnyClick){
-     openAffiliate();
+     openAffiliateFromClick();
      return;
    }
 
    const rect = video.getBoundingClientRect();
-
    const x = event.clientX - rect.left;
    const y = event.clientY - rect.top;
-
    const width = rect.width;
    const height = rect.height;
 
@@ -436,13 +427,12 @@ video{
      y <= height - 110;
 
    if(safeTop || safeLeft || safeRight){
-     openAffiliate();
+     openAffiliateFromClick();
    }
 
  }, true);
 
  function restoreState(){
-
    if(readState()){
      unlockControls();
    }
@@ -450,32 +440,34 @@ video{
 
  restoreState();
 
+ // Thử bật AFF ngay khi Player tải xong.
+ window.addEventListener("load", function(){
+   autoOpenAffiliate();
+ });
+
  window.addEventListener("pageshow", function(){
-
    restoreState();
-
    openingAffiliate = false;
-   resetTimer();
 
-   if(affiliateClicked && document.visibilityState === "visible"){
-     video.play().catch(function(){});
+   if(affiliateClicked){
+     resetTimer();
+
+     if(document.visibilityState === "visible"){
+       video.play().catch(function(){});
+     }
    }
-
  });
 
  document.addEventListener("visibilitychange", function(){
 
    if(document.visibilityState === "visible"){
-
      restoreState();
-
      openingAffiliate = false;
-     resetTimer();
 
      if(affiliateClicked){
+       resetTimer();
        video.play().catch(function(){});
      }
-
    } else {
      updateTimer();
      lastTime = null;
@@ -485,7 +477,6 @@ video{
 
 })();
 </script>
-
 </body>
 </html>`;
 }
