@@ -1,5 +1,5 @@
+
 const BRAND = "AVBOY";
-const REDIRECT_DELAY = 500;
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({
@@ -74,7 +74,7 @@ button{width:100%;margin-top:24px;padding:15px;border:0;border-radius:9px;backgr
 <strong>Link đã tạo:</strong>
 <input id="output" readonly>
 <button onclick="copyLink()">COPY LINK</button>
-<p class="small">Dán link này vào bài đăng X. Khi người xem mở link, trang sẽ tự chuyển hướng sau 0,5 giây.</p>
+<p class="small">Dán link này vào bài đăng X.</p>
 </div>
 </div>
 
@@ -129,7 +129,7 @@ function copyLink(){
 
 function redirectPage(request, data) {
   const image = escapeHTML(data.image);
-  const label = escapeHTML(data.label || "AVBOY");
+  const label = escapeHTML(data.label || BRAND);
   const destination = JSON.stringify(data.affiliate);
   const currentURL = escapeHTML(request.url);
 
@@ -138,27 +138,36 @@ function redirectPage(request, data) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+
 <title>${label}</title>
-<meta name="description" content="${label}">
+
 <meta property="og:type" content="website">
 <meta property="og:title" content="${label}">
 <meta property="og:description" content="${label}">
 <meta property="og:image" content="${image}">
 <meta property="og:url" content="${currentURL}">
+
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${label}">
 <meta name="twitter:description" content="${label}">
 <meta name="twitter:image" content="${image}">
-</head>
-<body>
-<p>Redirecting...</p>
-<p><a href="${escapeHTML(data.affiliate)}">Continue to destination</a></p>
+
+<style>
+html,body{
+ margin:0;
+ padding:0;
+ width:100%;
+ height:100%;
+ background:#000;
+ overflow:hidden;
+}
+</style>
+
 <script>
-setTimeout(function(){
-  window.location.replace(${destination});
-}, ${REDIRECT_DELAY});
+window.location.replace(${destination});
 </script>
-</body>
+</head>
+<body></body>
 </html>`;
 }
 
@@ -170,11 +179,20 @@ export default {
       return new Response("Method not allowed", {status:405});
     }
 
-    if (url.pathname === "/") {
-      return new Response(generatorPage(url.origin), {
-        headers: {"Content-Type":"text/html;charset=UTF-8"}
-      });
+    if (url.pathname === "/mni") {
+  return new Response(generatorPage(url.origin), {
+    headers: {
+      "Content-Type":"text/html;charset=UTF-8",
+      "Cache-Control":"no-store"
     }
+  });
+}
+
+if (url.pathname === "/") {
+  return new Response("", {
+    status: 404
+  });
+}
 
     if (url.pathname === "/go") {
       try {
@@ -192,7 +210,8 @@ export default {
         return new Response(redirectPage(request, data), {
           headers: {
             "Content-Type":"text/html;charset=UTF-8",
-            "Cache-Control":"public, max-age=300"
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff"
           }
         });
       } catch {
@@ -200,6 +219,6 @@ export default {
       }
     }
 
-    return new Response("AVBOY Link Generator", {status:404});
+    return new Response("Not found", {status:404});
   }
 };
