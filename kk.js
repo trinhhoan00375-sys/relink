@@ -1,3 +1,4 @@
+
 const DEFAULT_VIDEO = "https://to.avboy.top/Mjq81yp4LH5ZW-UT.mp4";
 const DEFAULT_AFFILIATE = "https://s.shopee.vn/6fjnddy72p";
 
@@ -11,6 +12,29 @@ function esc(s) {
   })[c]);
 }
 
+function encodeData(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let binary = "";
+  bytes.forEach(b => binary += String.fromCharCode(b));
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function decodeData(value) {
+  if (!value || !/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error("Invalid data");
+  }
+
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  const binary = atob(padded);
+
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 function safeUrl(s) {
   try {
     const u = new URL(s);
@@ -21,10 +45,27 @@ function safeUrl(s) {
 }
 
 function getData(url) {
-  const video = url.searchParams.get("video") || DEFAULT_VIDEO;
-  const image = url.searchParams.get("image") || "";
-  const title = url.searchParams.get("title") || "AVBOY Video";
-  const affiliate = url.searchParams.get("affiliate") || DEFAULT_AFFILIATE;
+  let data;
+
+  // Link mới: đọc dữ liệu từ một tham số d duy nhất.
+  const encoded = url.searchParams.get("d");
+
+  if (encoded) {
+    data = decodeData(encoded);
+  } else {
+    // Tương thích với các link cũ đã tạo trước đây.
+    data = {
+      video: url.searchParams.get("video") || DEFAULT_VIDEO,
+      image: url.searchParams.get("image") || "",
+      title: url.searchParams.get("title") || "AVBOY Video",
+      affiliate: url.searchParams.get("affiliate") || DEFAULT_AFFILIATE
+    };
+  }
+
+  const video = String(data.video || DEFAULT_VIDEO);
+  const image = String(data.image || "");
+  const title = String(data.title || "AVBOY Video");
+  const affiliate = String(data.affiliate || DEFAULT_AFFILIATE);
 
   if (!safeUrl(video) || !safeUrl(image) || !safeUrl(affiliate)) {
     throw new Error("Invalid URL");
@@ -97,6 +138,17 @@ button{
 </main>
 
 <script>
+function encodeData(obj){
+ const bytes=new TextEncoder().encode(JSON.stringify(obj));
+ let binary="";
+ bytes.forEach(b=>binary+=String.fromCharCode(b));
+
+ return btoa(binary)
+  .replace(/\\+/g,"-")
+  .replace(/\\//g,"_")
+  .replace(/=+$/,"");
+}
+
 function makeLink(){
  const video=document.getElementById("video").value.trim();
  const image=document.getElementById("image").value.trim();
@@ -118,11 +170,15 @@ function makeLink(){
   return;
  }
 
- const q=new URLSearchParams({
-  video,image,title,affiliate
- });
+ const data={
+  video,
+  image,
+  title:title || "AVBOY Video",
+  affiliate
+ };
 
- const link=location.origin+"/card?"+q.toString();
+ const encoded=encodeData(data);
+ const link=location.origin+"/card?d="+encoded;
 
  document.getElementById("output").textContent=link;
  document.getElementById("result").style.display="block";
@@ -130,6 +186,7 @@ function makeLink(){
 
 function copyLink(){
  const text=document.getElementById("output").textContent;
+
  navigator.clipboard.writeText(text)
  .then(()=>alert("Đã copy link!"))
  .catch(()=>alert("Hãy nhấn giữ link để copy."));
@@ -141,6 +198,8 @@ function copyLink(){
 
 function cardPage(request, data) {
   const url = new URL(request.url);
+
+  // Giữ nguyên tham số d khi chuyển từ card sang player.
   const player = new URL("/player" + url.search, url.origin).href;
 
   const title = esc(data.title);
@@ -176,7 +235,6 @@ function cardPage(request, data) {
 
 function playerPage(data) {
   const video = esc(data.video);
-  const affiliate = esc(data.affiliate);
   const title = esc(data.title);
 
   return `<!DOCTYPE html>
@@ -323,7 +381,6 @@ video{
    readyForAnyClick = false;
  }
 
- // Kiểm tra thời gian liên tục.
  setInterval(updateTimer, 200);
 
  video.addEventListener("play", function(){
@@ -336,9 +393,8 @@ video{
  });
 
  // Lần đầu chạm: mở affiliate.
- // Sau đó:
- // - Chưa đủ 8 giây: chỉ vùng affiliate cũ hoạt động.
- // - Đủ 8 giây: bất kỳ vị trí nào trên video cũng mở affiliate.
+ // Chưa đủ 8 giây: giữ vùng affiliate cũ.
+ // Đủ 8 giây: bất kỳ vị trí nào trên video cũng mở affiliate.
  player.addEventListener("click", function(event){
 
    if(!affiliateClicked){
@@ -433,6 +489,7 @@ video{
 </body>
 </html>`;
 }
+
 export default {
  async fetch(request) {
   const url = new URL(request.url);
@@ -441,14 +498,20 @@ export default {
    return new Response("Method not allowed",{status:405});
   }
 
-  if (url.pathname === "/") {
-   return new Response(generator(),{
-    headers:{
-     "Content-Type":"text/html;charset=UTF-8",
-     "Cache-Control":"no-store"
+  if (url.pathname === "/mni") {
+  return new Response(generatorPage(url.origin), {
+    headers: {
+      "Content-Type":"text/html;charset=UTF-8",
+      "Cache-Control":"no-store"
     }
-   });
-  }
+  });
+}
+
+if (url.pathname === "/") {
+  return new Response("", {
+    status: 404
+  });
+}
 
   if (
    url.pathname === "/card" ||
