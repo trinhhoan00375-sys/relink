@@ -1,4 +1,4 @@
-const DEFAULT_VIDEO = "https://to.avboy.top/Mjq81yp4LH5ZW-UT.mp4";
+const DEFAULT_VIDEO = "https://to.cliphot.top/";
 const DEFAULT_AFFILIATE = "https://s.shopee.vn/6fjnddy72p";
 
 function esc(s) {
@@ -118,7 +118,7 @@ button{
 <input id="video" value="${DEFAULT_VIDEO}">
 
 <label>Poster / Thumbnail URL</label>
-<input id="image" placeholder="https://example.com/poster.jpg">
+<input id="image" placeholder="https://cdn.upanhlaylink.com/i/0LO9oZxn.jpn">
 
 <label>Video title</label>
 <input id="title" value="AVBOY Video">
